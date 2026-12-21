@@ -1,8 +1,10 @@
 const express = require('express');
 const puppeteer = require('puppeteer');
+const path = require('path');
 const app = express();
 
 app.use(express.json());
+app.use(express.static(__dirname));
 
 app.get('/', (req, res) => {
     res.send(`
@@ -11,31 +13,111 @@ app.get('/', (req, res) => {
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>bank-podwórko.pay</title>
-        <script src="https://unpkg.com/html5-qrcode"></script>
+        <title>Narodowy Bank Podwórko</title>
+        <script src="https://unpkg.com"></script>
         <style>
-            body { font-family: Arial, sans-serif; text-align: center; padding: 20px; background: #121212; color: white; }
-            .tryb-box { display: flex; justify-content: center; gap: 10px; margin-bottom: 15px; }
-            .btn-tryb { font-size: 20px; font-weight: bold; padding: 12px 20px; border: 2px solid #555; border-radius: 10px; background: #222; color: white; cursor: pointer; }
-            .aktywny-plus { background: #00aa55; border-color: #00ff88; }
-            .aktywny-minus { background: #cc2222; border-color: #ff4d4d; }
-            input[type="number"] { font-size: 28px; padding: 12px; width: 220px; text-align: center; border-radius: 10px; border: 2px solid #00ff88; margin-bottom: 15px; display: block; margin-left: auto; margin-right: auto; }
-            #reader { max-width: 400px; margin: 0 auto; border-radius: 10px; overflow: hidden; }
-            #status { font-size: 22px; font-weight: bold; margin-top: 20px; color: #00ff88; min-height: 35px; }
+            body { 
+                font-family: Arial, sans-serif; 
+                text-align: center; 
+                padding: 15px; 
+                margin: 0;
+                min-height: 100vh;
+                background-color: #87CEFA; /* Błękitne tło */
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: flex-start;
+            }
+            #logo {
+                width: 170px;
+                height: 170px;
+                object-fit: cover;
+                border-radius: 25px;
+                border: 4px solid #004d00;
+                box-shadow: 0 6px 15px rgba(0,0,0,0.25);
+                margin-bottom: 18px;
+            }
+            .zielone-kolko {
+                background-color: #98FB98; /* Jasnozielone wypełnienie */
+                border: 8px solid #006400; /* Ciemnozielona obwódka */
+                border-radius: 50%; /* Kształt kółka */
+                width: 390px;
+                height: 390px;
+                max-width: 92vw;
+                max-height: 92vw;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                padding: 25px;
+                box-sizing: border-box;
+                box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            }
+            .tryb-box { 
+                display: flex; 
+                justify-content: center; 
+                gap: 8px; 
+                margin-bottom: 10px; 
+            }
+            .btn-tryb { 
+                font-size: 15px; 
+                font-weight: bold; 
+                padding: 8px 14px; 
+                border: 2px solid #006400; 
+                border-radius: 10px; 
+                background: #e8ffe8; 
+                color: #004d00; 
+                cursor: pointer; 
+            }
+            .aktywny-plus { background: #008000; color: white; }
+            .aktywny-minus { background: #cc0000; border-color: #800000; color: white; }
+            input[type="number"] { 
+                font-size: 22px; 
+                padding: 8px; 
+                width: 170px; 
+                text-align: center; 
+                border-radius: 10px; 
+                border: 3px solid #006400; 
+                margin-bottom: 10px; 
+                background: white;
+                color: #003300;
+                font-weight: bold;
+            }
+            #reader { 
+                width: 210px; 
+                border-radius: 12px; 
+                overflow: hidden; 
+                border: 2px solid #006400;
+                background: white;
+            }
+            #status { 
+                font-size: 18px; 
+                font-weight: bold; 
+                margin-top: 15px; 
+                padding: 8px 16px;
+                border-radius: 10px;
+                background: rgba(255,255,255,0.85);
+                color: #006400; 
+                min-height: 24px;
+                max-width: 90%;
+            }
         </style>
     </head>
     <body>
-        <h2>🏦 Terminal bank podwórko</h2>
+        <img id="logo" src="/logo.png" alt="Narodowy Bank Podwórko">
         
-        <div class="tryb-box">
-            <button id="btn-plus" class="btn-tryb aktywny-plus" onclick="ustawZnak(1)">➕ DODAJ</button>
-            <button id="btn-minus" class="btn-tryb" onclick="ustawZnak(-1)">➖ ODEJMIJ</button>
+        <div class="zielone-kolko">
+            <div class="tryb-box">
+                <button id="btn-plus" class="btn-tryb aktywny-plus" onclick="ustawZnak(1)">➕ DODAJ</button>
+                <button id="btn-minus" class="btn-tryb" onclick="ustawZnak(-1)">➖ ODEJMIJ</button>
+            </div>
+
+            <input type="number" inputmode="decimal" id="kwota" placeholder="Kwota, np. 20">
+            
+            <div id="reader"></div>
         </div>
 
-        <input type="number" inputmode="decimal" id="kwota" placeholder="Wpisz kwotę, np. 20">
-        
-        <div id="reader"></div>
-        <div id="status"></div>
+        <div id="status">Gotowy do skanowania</div>
 
         <script>
             let blokada = false;
@@ -53,20 +135,20 @@ app.get('/', (req, res) => {
                 const status = document.getElementById('status');
 
                 if (isNaN(wpisana) || wpisana <= 0) {
-                    status.style.color = '#ff4d4d';
-                    status.innerText = '⚠️ Najpierw wpisz kwotę powyżej!';
+                    status.style.color = '#cc0000';
+                    status.innerText = '⚠️ Najpierw wpisz kwotę w kółku!';
                     return;
                 }
 
                 if (!zeskanowanyLink.startsWith('http')) {
-                    status.style.color = '#ff4d4d';
+                    status.style.color = '#cc0000';
                     status.innerText = '❌ To nie jest poprawny link!';
                     return;
                 }
 
                 blokada = true;
                 const zmiana = Math.abs(wpisana) * mnoznik;
-                status.style.color = '#ffaa00';
+                status.style.color = '#b36b00';
                 status.innerText = '⏳ Łączę z kartą i przeliczam...';
 
                 try {
@@ -78,22 +160,22 @@ app.get('/', (req, res) => {
                     const wynik = await odp.json();
 
                     if (wynik.sukces) {
-                        status.style.color = '#00ff88';
+                        status.style.color = '#006400';
                         status.innerText = '✅ GOTOWE! (' + wynik.stara + ' ➔ ' + wynik.nowa + ')';
                         document.getElementById('kwota').value = '';
                     } else {
-                        status.style.color = '#ff4d4d';
+                        status.style.color = '#cc0000';
                         status.innerText = '❌ Błąd: ' + wynik.blad;
                     }
                 } catch (e) {
-                    status.style.color = '#ff4d4d';
+                    status.style.color = '#cc0000';
                     status.innerText = '❌ Błąd połączenia z serwerem';
                 }
 
                 setTimeout(() => { blokada = false; }, 3000);
             }
 
-            new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 }).render(poZeskanowaniu);
+            new Html5QrcodeScanner("reader", { fps: 10, qrbox: 160 }).render(poZeskanowaniu);
         </script>
     </body>
     </html>
@@ -126,17 +208,14 @@ app.post('/wykonaj', async (req, res) => {
             }
         });
 
-        // 1. Wejście w zeskanowany link
         await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
         await new Promise(r => setTimeout(r, 1500));
 
-        // 2. Sprawdzenie, czy na stronie (wizytówce) jest ukryty link .netlify.app (lub .netlify.ap)
         const linkDoKarty = await page.evaluate(() => {
             const tekst = document.body.innerText;
             const dopasowanie = tekst.match(/https?:\/\/[a-zA-Z0-9-]+\.netlify\.app?/i);
             if (dopasowanie) {
                 let znaleziony = dopasowanie[0];
-                // Automatyczna poprawka, jeśli w wizytówce zabrakło drugiego 'p' (.netlify.ap -> .netlify.app)
                 if (znaleziony.endsWith('.netlify.ap')) {
                     znaleziony += 'p';
                 }
@@ -146,13 +225,11 @@ app.post('/wykonaj', async (req, res) => {
             return linkHref ? linkHref.href : null;
         });
 
-        // Jeśli jesteśmy na wizytówce i znaleźliśmy link do karty, wchodzimy w niego!
         if (linkDoKarty && !page.url().includes('.netlify.app')) {
             await page.goto(linkDoKarty, { waitUntil: 'networkidle2', timeout: 30000 });
             await new Promise(r => setTimeout(r, 1500));
         }
 
-        // 3. Teraz jesteśmy już bezpośrednio na stronie z cyferką – szukamy liczby i klikamy
         const wynikSzukania = await page.evaluate(() => {
             const wszystkie = Array.from(document.querySelectorAll('td, div, span, p, h1, h2, h3, button, a'));
             for (const el of wszystkie) {
