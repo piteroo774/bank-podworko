@@ -126,10 +126,33 @@ app.post('/wykonaj', async (req, res) => {
             }
         });
 
+        // 1. Wejście w zeskanowany link
         await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
         await new Promise(r => setTimeout(r, 1500));
 
-        // Znalezienie dowolnego elementu na stronie, który zawiera samą liczbę (np. 20)
+        // 2. Sprawdzenie, czy na stronie (wizytówce) jest ukryty link .netlify.app (lub .netlify.ap)
+        const linkDoKarty = await page.evaluate(() => {
+            const tekst = document.body.innerText;
+            const dopasowanie = tekst.match(/https?:\/\/[a-zA-Z0-9-]+\.netlify\.app?/i);
+            if (dopasowanie) {
+                let znaleziony = dopasowanie[0];
+                // Automatyczna poprawka, jeśli w wizytówce zabrakło drugiego 'p' (.netlify.ap -> .netlify.app)
+                if (znaleziony.endsWith('.netlify.ap')) {
+                    znaleziony += 'p';
+                }
+                return znaleziony;
+            }
+            const linkHref = Array.from(document.querySelectorAll('a')).find(a => a.href && a.href.includes('.netlify.app'));
+            return linkHref ? linkHref.href : null;
+        });
+
+        // Jeśli jesteśmy na wizytówce i znaleźliśmy link do karty, wchodzimy w niego!
+        if (linkDoKarty && !page.url().includes('.netlify.app')) {
+            await page.goto(linkDoKarty, { waitUntil: 'networkidle2', timeout: 30000 });
+            await new Promise(r => setTimeout(r, 1500));
+        }
+
+        // 3. Teraz jesteśmy już bezpośrednio na stronie z cyferką – szukamy liczby i klikamy
         const wynikSzukania = await page.evaluate(() => {
             const wszystkie = Array.from(document.querySelectorAll('td, div, span, p, h1, h2, h3, button, a'));
             for (const el of wszystkie) {
@@ -145,7 +168,7 @@ app.post('/wykonaj', async (req, res) => {
         });
 
         if (!wynikSzukania.znaleziono) {
-            throw new Error('Nie znaleziono cyfry na stronie. Widzę tekst: ' + wynikSzukania.tekstStrony);
+            throw new Error('Nie znaleziono cyfry na stronie karty. Widzę: ' + wynikSzukania.tekstStrony);
         }
 
         staraKwota = wynikSzukania.kwota;
