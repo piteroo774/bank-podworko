@@ -181,9 +181,9 @@ const stronaHTML = [
 '        function uruchomSkaner() {',
 '            new Html5QrcodeScanner("reader", { fps: 10, qrbox: 160 }).render(poZeskanowaniu);',
 '        }',
-'    ',
-'',
-''
+          '    </script>',
+        '</body>',
+        '</html>',
 ].join('\n');
 app.get('/', (req, res) => {
 res.send(stronaHTML);
