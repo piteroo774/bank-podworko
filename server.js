@@ -225,3 +225,5 @@ const tekst = el.innerText.trim();
 if (!isNaN(Number(tekst)) && tekst !== '') {
 el.setAttribute('data-cel-klikniecia', 'true');
 return { znaleziono: true, kwota: parseFloat(tekst) };
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log('Serwer działa na porcie ' + PORT));
