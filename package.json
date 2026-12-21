@@ -8,5 +8,5 @@
   "dependencies": {
     "express": "^4.18.2",
     "puppeteer": "^22.0.0"
-  const browser = await puppeteer.launch({executablePath: '/path/to/Chrome'});
+  ({const browser = await puppeteer.launch({executablePath: '/path/to/Chrome'});
 
