@@ -224,6 +224,30 @@ if (el.children.length === 0) {
 const tekst = el.innerText.trim();
 if (!isNaN(Number(tekst)) && tekst !== '') {
 el.setAttribute('data-cel-klikniecia', 'true');
-return { znaleziono: true, kwota: parseFloat(tekst) };
+            return { znaleziono: true, kwota: parseFloat(tekst) };
+          }
+        }
+      }
+      return { znaleziono: false, tekstStrony: document.body.innerText.slice(0, 120) };
+    });
+
+    if (!wynikSzukania.znaleziono) {
+      throw new Error('Nie znaleziono cyfry na stronie karty. Widzę: ' + wynikSzukania.tekstStrony);
+    }
+
+    staraKwota = wynikSzukania.kwota;
+    nowaKwota = staraKwota + zmiana;
+
+    await page.click('[data-cel-klikniecia="true"]');
+    await new Promise(r => setTimeout(r, 1500));
+
+    await browser.close();
+    res.json({ sukces: true, stara: staraKwota, nowa: nowaKwota });
+  } catch (err) {
+    if (browser) await browser.close();
+    res.json({ sukces: false, blad: err.message });
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log('Serwer działa na porcie ' + PORT));
