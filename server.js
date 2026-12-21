@@ -25,7 +25,7 @@ app.get('/', (req, res) => {
         </style>
     </head>
     <body>
-        <h2>Terminal bank podwórko</h2>
+        <h2>🏦 Terminal bank podwórko</h2>
         
         <div class="tryb-box">
             <button id="btn-plus" class="btn-tryb aktywny-plus" onclick="ustawZnak(1)">➕ DODAJ</button>
@@ -127,16 +127,31 @@ app.post('/wykonaj', async (req, res) => {
         });
 
         await page.goto(url, { waitUntil: 'networkidle2', timeout: 30000 });
+        await new Promise(r => setTimeout(r, 1500));
 
-        staraKwota = await page.evaluate(() => {
-            const komorka = document.querySelector('td') || document.body;
-            const dopasowanie = komorka.innerText.match(/-?\d+(\.\d+)?/);
-            return dopasowanie ? parseFloat(dopasowanie[0]) : 0;
+        // Znalezienie dowolnego elementu na stronie, który zawiera samą liczbę (np. 20)
+        const wynikSzukania = await page.evaluate(() => {
+            const wszystkie = Array.from(document.querySelectorAll('td, div, span, p, h1, h2, h3, button, a'));
+            for (const el of wszystkie) {
+                if (el.children.length === 0) {
+                    const tekst = el.innerText.trim();
+                    if (/^-?\d+(\.\d+)?$/.test(tekst)) {
+                        el.setAttribute('data-cel-klikniecia', 'true');
+                        return { znaleziono: true, kwota: parseFloat(tekst) };
+                    }
+                }
+            }
+            return { znaleziono: false, tekstStrony: document.body.innerText.slice(0, 120) };
         });
 
+        if (!wynikSzukania.znaleziono) {
+            throw new Error('Nie znaleziono cyfry na stronie. Widzę tekst: ' + wynikSzukania.tekstStrony);
+        }
+
+        staraKwota = wynikSzukania.kwota;
         nowaKwota = staraKwota + zmiana;
 
-        await page.click('td');
+        await page.click('[data-cel-klikniecia="true"]');
         await new Promise(r => setTimeout(r, 1500));
 
         await browser.close();
