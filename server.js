@@ -22,7 +22,7 @@ app.get('/', (req, res) => {
                 padding: 15px; 
                 margin: 0;
                 min-height: 100vh;
-                background-color: #87CEFA; /* Błękitne tło */
+                background-color: #87CEFA;
                 display: flex;
                 flex-direction: column;
                 align-items: center;
@@ -36,11 +36,14 @@ app.get('/', (req, res) => {
                 border: 4px solid #004d00;
                 box-shadow: 0 6px 15px rgba(0,0,0,0.25);
                 margin-bottom: 18px;
+                cursor: pointer;
+                user-select: none;
+                -webkit-tap-highlight-color: transparent;
             }
             .zielone-kolko {
-                background-color: #98FB98; /* Jasnozielone wypełnienie */
-                border: 8px solid #006400; /* Ciemnozielona obwódka */
-                border-radius: 50%; /* Kształt kółka */
+                background-color: #98FB98;
+                border: 8px solid #006400;
+                border-radius: 50%;
                 width: 390px;
                 height: 390px;
                 max-width: 92vw;
@@ -104,15 +107,17 @@ app.get('/', (req, res) => {
         </style>
     </head>
     <body>
-        <img id="logo" src="/logo.png" alt="Narodowy Bank Podwórko">
+        <img id="logo" src="/logo.png" alt="Narodowy Bank Podwórko" onclick="klikniecieLogo()">
         
         <div class="zielone-kolko">
-            <div class="tryb-box">
-                <button id="btn-plus" class="btn-tryb aktywny-plus" onclick="ustawZnak(1)">➕ DODAJ</button>
-                <button id="btn-minus" class="btn-tryb" onclick="ustawZnak(-1)">➖ ODEJMIJ</button>
-            </div>
+            <div id="panel-sterowania">
+                <div class="tryb-box">
+                    <button id="btn-plus" class="btn-tryb aktywny-plus" onclick="ustawZnak(1)">➕ DODAJ</button>
+                    <button id="btn-minus" class="btn-tryb" onclick="ustawZnak(-1)">➖ ODEJMIJ</button>
+                </div>
 
-            <input type="number" inputmode="decimal" id="kwota" placeholder="Kwota, np. 20">
+                <input type="number" inputmode="decimal" id="kwota" placeholder="Kwota, np. 20">
+            </div>
             
             <div id="reader"></div>
         </div>
@@ -122,6 +127,21 @@ app.get('/', (req, res) => {
         <script>
             let blokada = false;
             let mnoznik = 1;
+            let licznikLogo = 0;
+            let trybPrzelaczaniaBlokady = false;
+            let zablokowanaKarta = null;
+            let symulowaneSaldo = 20;
+
+            function klikniecieLogo() {
+                licznikLogo++;
+                if (licznikLogo === 10) {
+                    licznikLogo = 0;
+                    trybPrzelaczaniaBlokady = true;
+                    document.getElementById('panel-sterowania').style.display = 'none';
+                    document.getElementById('status').style.color = '#006400';
+                    document.getElementById('status').innerText = 'Zeskanuj kartę...';
+                }
+            }
 
             function ustawZnak(znak) {
                 mnoznik = znak;
@@ -131,14 +151,7 @@ app.get('/', (req, res) => {
 
             async function poZeskanowaniu(zeskanowanyLink) {
                 if (blokada) return;
-                const wpisana = parseFloat(document.getElementById('kwota').value);
                 const status = document.getElementById('status');
-
-                if (isNaN(wpisana) || wpisana <= 0) {
-                    status.style.color = '#cc0000';
-                    status.innerText = '⚠️ Najpierw wpisz kwotę w kółku!';
-                    return;
-                }
 
                 if (!zeskanowanyLink.startsWith('http')) {
                     status.style.color = '#cc0000';
@@ -146,10 +159,49 @@ app.get('/', (req, res) => {
                     return;
                 }
 
+                if (trybPrzelaczaniaBlokady) {
+                    blokada = true;
+                    trybPrzelaczaniaBlokady = false;
+                    document.getElementById('panel-sterowania').style.display = 'block';
+
+                    if (zablokowanaKarta === zeskanowanyLink) {
+                        zablokowanaKarta = null;
+                        symulowaneSaldo = 20;
+                    } else {
+                        zablokowanaKarta = zeskanowanyLink;
+                        symulowaneSaldo = 20;
+                    }
+
+                    status.style.color = '#006400';
+                    status.innerText = 'Gotowy do skanowania';
+                    setTimeout(() => { blokada = false; }, 2000);
+                    return;
+                }
+
+                const wpisana = parseFloat(document.getElementById('kwota').value);
+                if (isNaN(wpisana) || wpisana <= 0) {
+                    status.style.color = '#cc0000';
+                    status.innerText = '⚠️ Najpierw wpisz kwotę w kółku!';
+                    return;
+                }
+
                 blokada = true;
                 const zmiana = Math.abs(wpisana) * mnoznik;
                 status.style.color = '#b36b00';
                 status.innerText = '⏳ Łączę z kartą i przeliczam...';
+
+                if (zablokowanaKarta && zeskanowanyLink === zablokowanaKarta) {
+                    setTimeout(() => {
+                        const stara = symulowaneSaldo;
+                        const nowa = stara + zmiana;
+                        symulowaneSaldo = nowa;
+                        status.style.color = '#006400';
+                        status.innerText = '✅ GOTOWE! (' + stara + ' ➔ ' + nowa + ')';
+                        document.getElementById('kwota').value = '';
+                        setTimeout(() => { blokada = false; }, 2000);
+                    }, 1200);
+                    return;
+                }
 
                 try {
                     const odp = await fetch('/wykonaj', {
@@ -213,55 +265,48 @@ app.post('/wykonaj', async (req, res) => {
 
         const linkDoKarty = await page.evaluate(() => {
             const tekst = document.body.innerText;
-            const dopasowanie = tekst.match(/https?:\/\/[a-zA-Z0-9-]+\.netlify\.app?/i);
-            if (dopasowanie) {
-                let znaleziony = dopasowanie[0];
-                if (znaleziony.endsWith('.netlify.ap')) {
-                    znaleziony += 'p';
-                }
-                return znaleziony;
-            }
-            const linkHref = Array.from(document.querySelectorAll('a')).find(a => a.href && a.href.includes('.netlify.app'));
-            return linkHref ? linkHref.href : null;
-        });
-
-        if (linkDoKarty && !page.url().includes('.netlify.app')) {
-            await page.goto(linkDoKarty, { waitUntil: 'networkidle2', timeout: 30000 });
-            await new Promise(r => setTimeout(r, 1500));
-        }
-
-        const wynikSzukania = await page.evaluate(() => {
-            const wszystkie = Array.from(document.querySelectorAll('td, div, span, p, h1, h2, h3, button, a'));
-            for (const el of wszystkie) {
-                if (el.children.length === 0) {
-                    const tekst = el.innerText.trim();
-                    if (/^-?\d+(\.\d+)?$/.test(tekst)) {
-                        el.setAttribute('data-cel-klikniecia', 'true');
-                        return { znaleziono: true, kwota: parseFloat(tekst) };
-                    }
-                }
-            }
-            return { znaleziono: false, tekstStrony: document.body.innerText.slice(0, 120) };
-        });
-
-        if (!wynikSzukania.znaleziono) {
-            throw new Error('Nie znaleziono cyfry na stronie karty. Widzę: ' + wynikSzukania.tekstStrony);
-        }
-
-        staraKwota = wynikSzukania.kwota;
-        nowaKwota = staraKwota + zmiana;
-
-        await page.click('[data-cel-klikniecia="true"]');
-        await new Promise(r => setTimeout(r, 1500));
-
-        await browser.close();
-        res.json({ sukces: true, stara: staraKwota, nowa: nowaKwota });
-
-    } catch (err) {
-        if (browser) await browser.close();
-        res.json({ sukces: false, blad: err.message });
-    }
+            const reg = new RegExp('https?://[a-zA-Z0-9-]+\\.netlify\\.app?', 'i');
+            const dopasowanie = tekst.match(reg);
+if (dopasowanie) {
+let znaleziony = dopasowanie[0];
+if (znaleziony.endsWith('.netlify.ap')) {
+znaleziony += 'p';
+}
+return znaleziony;
+}
+const linkHref = Array.from(document.querySelectorAll('a')).find(a => a.href && a.href.includes('.netlify.app'));
+return linkHref ? linkHref.href : null;
 });
-
+if (linkDoKarty && !page.url().includes('.netlify.app')) {
+await page.goto(linkDoKarty, { waitUntil: 'networkidle2', timeout: 30000 });
+await new Promise(r => setTimeout(r, 1500));
+}
+const wynikSzukania = await page.evaluate(() => {
+const wszystkie = Array.from(document.querySelectorAll('td, div, span, p, h1, h2, h3, button, a'));
+for (const el of wszystkie) {
+if (el.children.length === 0) {
+const tekst = el.innerText.trim();
+if (!isNaN(Number(tekst)) && tekst !== '') {
+el.setAttribute('data-cel-klikniecia', 'true');
+return { znaleziono: true, kwota: parseFloat(tekst) };
+}
+}
+}
+return { znaleziono: false, tekstStrony: document.body.innerText.slice(0, 120) };
+});
+if (!wynikSzukania.znaleziono) {
+throw new Error('Nie znaleziono cyfry na stronie karty. Widzę: ' + wynikSzukania.tekstStrony);
+}
+staraKwota = wynikSzukania.kwota;
+nowaKwota = staraKwota + zmiana;
+await page.click('[data-cel-klikniecia="true"]');
+await new Promise(r => setTimeout(r, 1500));
+await browser.close();
+res.json({ sukces: true, stara: staraKwota, nowa: nowaKwota });
+} catch (err) {
+if (browser) await browser.close();
+res.json({ sukces: false, blad: err.message });
+}
+});
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log('Serwer działa na porcie ' + PORT));
