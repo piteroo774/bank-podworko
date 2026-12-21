@@ -62,7 +62,7 @@ const stronaHTML = [
   '    </div>',
   '    <div id="status">Gotowy do skanowania</div>',
   '    <script>',
-  '        const STALE_HASLO = "bank-podwórko.pay";',
+  '        const STALE_HASLO = "bank-podwurko.pay";',
   '        function sprawdzHaslo() {',
   '            const pole = document.getElementById("pole-hasla");',
   '            const blad = document.getElementById("blad-hasla");',
