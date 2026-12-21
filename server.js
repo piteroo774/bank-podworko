@@ -52,7 +52,7 @@ const stronaHTML = [
           '    <script>',
         '        function sprawdzHaslo() {',
         '            var wpisane = document.getElementById("pole-hasla").value;',
-        '            if (wpisane === "bank-podwórko.pay") {',
+        '            if (wpisane === "bank-podwurko.pay") {',
         '                document.getElementById("ekran-hasla").style.display = "none";',
         '                if (typeof uruchomSkaner === "function") uruchomSkaner();',
         '            } else {',
