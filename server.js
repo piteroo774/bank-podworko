@@ -27,7 +27,8 @@ async function wyslijPotwierdzenieEmail(odbiorca, zmiana, staraKwota, nowaKwota)
       },
       body: JSON.stringify({
         from: 'Narodowy Bank Podwórko <onboarding@resend.dev>',
-        to: adresDocelowy,
+        to: adresDocelowy,await fetch('https://resend.com', {
+
         subject: `Potwierdzenie transakcji: ${typOperacji}`,
         html: `
           <div style="font-family: Arial, sans-serif; padding: 15px; border: 2px solid #006400; border-radius: 10px; max-width: 400px;">
