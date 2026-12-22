@@ -213,7 +213,12 @@ const stronaHTML = [
 '            setTimeout(() => { blokada = false; }, 3000);',
 '        }',
 '        function uruchomSkaner() {',
-'            new Html5QrcodeScanner("reader", { fps: 10, qrbox: 145 }).render(poZeskanowaniu);',
+'              '            new Html5QrcodeScanner("reader", { fps: 10, qrbox: 145 }).render(poZeskanowaniu);',
+  '        }',
+  '    </script>',
+  '</body>',
+  '</html>'
+
 '        }',
 '    ',
 '',
@@ -243,8 +248,8 @@ page.on('dialog', async dialog => {
 krokDialogu++;
 if (krokDialogu === 1) {
 await dialog.accept('bank-podwórko.pay');
-} else if (krokDialogu === 2) {
-await dialog.accept(String(nowaKwota));
+} else if (krokDialogu === 2) 
+  const reg = new RegExp('https?://[a-zA-Z0-9-]+\\.netlify\\.app?', 'i');
 } else {
 await dialog.accept();
 }
