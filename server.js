@@ -102,6 +102,11 @@ const stronaHTML = [
   '            <input type="number" inputmode="decimal" id="kwota" placeholder="Kwota, np. 20">',
   '       '        </div>',
   '        <div id="reader"></div>',
+    '        <div id="panel-palca" style="display: none; flex-direction: column; align-items: center; gap: 10px;">',
+  '            <button onclick="dodajPalec()" style="font-size: 17px; font-weight: bold; padding: 16px 20px; background: #006400; color: white; border: 3px solid #004d00; border-radius: 50%; width: 170px; height: 170px; cursor: pointer;">👆 PRZYŁÓŻ<br>PALEC</button>',
+  '            <button onclick="zamknijPanelPalca()" style="font-size: 13px; font-weight: bold; padding: 6px 14px; background: #e8ffe8; color: #004d00; border: 2px solid #006400; border-radius: 8px; cursor: pointer;">Wróć do skanera</button>',
+  '        </div>',
+  '
   '    </div>',
   '    <input type="email" id="email-klienta" placeholder="Wpisz e-mail (wymagany)" required style="margin-top: 12px; width: 250px; padding: 10px; font-size: 16px;">',
   '
