@@ -100,11 +100,12 @@ const stronaHTML = [
   '                <button id="btn-minus" class="btn-tryb" onclick="ustawZnak(-1)">➖ ODEJMIJ</button>',
   '            </div>',
   '            <input type="number" inputmode="decimal" id="kwota" placeholder="Kwota, np. 20">',
-  '            <input type="email" id="email-klienta" placeholder="E-mail na potwierdzenie">',
-  '        </div>',
+  '       '        </div>',
   '        <div id="reader"></div>',
   '    </div>',
-  '    <div id="status">Gotowy do skanowania</div>',
+  '    <input type="email" id="email-klienta" placeholder="Wpisz e-mail (wymagany)" required style="margin-top: 12px; width: 250px; padding: 10px; font-size: 16px;">',
+  '
+  '             '    <div id="status">Gotowy do skanowania</div>'
   '    <script>',
   '        const STALE_HASLO = "bank-podwurko.pay";',
   '        function sprawdzHaslo() {',
