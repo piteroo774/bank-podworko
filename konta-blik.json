@@ -1,0 +1,14 @@
+[
+  {
+    "imieNazwisko": "Jan Kowalski",
+    "telefon": "500600700",
+    "haslo": "tajne123",
+    "linkKarty": "https://netlify.app"
+  },
+  {
+    "imieNazwisko": "Anna Nowak",
+    "telefon": "600700800",
+    "haslo": "haslo456",
+    "linkKarty": "https://netlify.app"
+  }
+]
