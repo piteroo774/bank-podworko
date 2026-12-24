@@ -363,106 +363,7 @@ await wyslijPotwierdzenieEmail(email, zmiana, staraKwota, nowaKwota);
 res.json({ sukces: true, stara: staraKwota, nowa: nowaKwota });
 } catch (err) {
 if (browser) await browser.close();
-res.json({ sukces: false, blad: err.message });
-}
-});
-const LINK_KONTA_GITHUB = 'https://raw.githubusercontent.com/piteroo774/bank-podworko/refs/heads/main/konta-blik.json';
-
-async function wczytajKontaZGitHuba() {
-  const odp = await fetch(LINK_KONTA_GITHUB + '?t=' + Date.now());
-  if (!odp.ok) return [];
-  return await odp.json();
-}
-
-async function zmienSaldoNaStronie(urlKarty, zmiana) {
-  let browser;
-  try {
-    browser = await puppeteer.launch({
-      headless: 'new',
-      args: ['--no-sandbox', '--disable-setuid-sandbox']
-    });
-    const page = await browser.newPage();
-    let krok = 0;
-    let staraKwota = 0;
-    let nowaKwota = 0;
-
-    page.on('dialog', async dialog => {
-      krok++;
-      if (krok === 1) await dialog.accept('bank-podwórko.pay');
-      else if (krok === 2) await dialog.accept(String(nowaKwota));
-      else await dialog.accept();
-    });
-
-    await page.goto(urlKarty, { waitUntil: 'networkidle2', timeout: 30000 });
-    await new Promise(r => setTimeout(r, 1500));
-
-    const wynik = await page.evaluate(() => {
-      const wszystkie = Array.from(document.querySelectorAll('td, div, span, p, h1, h2, h3, button, a'));
-      for (const el of wszystkie) {
-        if (el.children.length === 0) {
-          const tekst = el.innerText.trim();
-          if (!isNaN(Number(tekst)) && tekst !== '') {
-            el.setAttribute('data-cel-klikniecia', 'true');
-            return { ok: true, kwota: parseFloat(tekst) };
-          }
-        }
-      }
-      return { ok: false };
-    });
-
-    if (!wynik.ok) throw new Error('Nie znaleziono cyfry na stronie karty.');
-    staraKwota = wynik.kwota;
-    nowaKwota = staraKwota + zmiana;
-
-    await page.click('[data-cel-klikniecia="true"]');
-    await new Promise(r => setTimeout(r, 1500));
-    await browser.close();
-    return { stara: staraKwota, nowa: nowaKwota };
-  } catch (e) {
-    if (browser) await browser.close();
-    throw e;
-  }
-}
-
-app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') return res.sendStatus(200);
-  next();
-});
-
-app.post('/api/blik/logowanie', async (req, res) => {
-  const { imieNazwisko, haslo } = req.body;
-  const konta = await wczytajKontaZGitHuba();
-  const konto = konta.find(
-    k => k.imieNazwisko.toLowerCase() === (imieNazwisko || '').trim().toLowerCase() && k.haslo === haslo
-  );
-  if (!konto) {
-    return res.json({ sukces: false, komunikat: 'Idź do banku podwórko i zrób konto blik' });
-  }
-  res.json({ sukces: true, imieNazwisko: konto.imieNazwisko });
-});
-
-app.post('/api/blik/przelew', async (req, res) => {
-  const { imieNazwisko, haslo, kwota, telefonOdbiorcy } = req.body;
-  const ile = Math.abs(parseFloat(kwota));
-  if (isNaN(ile) || ile <= 0) {
-    return res.json({ sukces: false, blad: 'Wpisz poprawną kwotę.' });
-  }
-
-  const konta = await wczytajKontaZGitHuba();
-  const nadawca = konta.find(
-    k => k.imieNazwisko.toLowerCase() === (imieNazwisko || '').trim().toLowerCase() && k.haslo === haslo
-  );
-  if (!nadawca) {
-    return res.json({ sukces: false, blad: 'Idź do banku podwórko i zrób konto blik' });
-  }
-
-  const czystyTelefon = (telefonOdbiorcy || '').replace(/\s+/g, '');
-  const odbiorca = konta.find(k => k.telefon.replace(/\s+/g, '') === czystyTelefon);
-  if (!odbiorca) {
-    return res.json({ sukces: false, blad: 'Nie ma takiego konta' });
-  }
+res.json({ sukces: false, blad: err.message })  }
 
   try {
     const wynikNadawcy = await zmienSaldoNaStronie(nadawca.linkKarty, -ile);
@@ -472,6 +373,5 @@ app.post('/api/blik/przelew', async (req, res) => {
     res.json({ sukces: false, blad: e.message });
   }
 });
-
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log('Serwer działa na porcie ' + PORT));
