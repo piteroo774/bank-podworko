@@ -88,8 +88,7 @@ const stronaHTML = [
   '            <h2 style="color: #004d00; margin-top: 0;">Narodowy Bank Podwórko</h2>',
   '            <p style="color: #003300; font-weight: bold;">Podaj stałe hasło dostępu:</p>',
   '            <input type="password" id="pole-hasla" placeholder="Wpisz hasło...">',
-    '            <button id="btn-palec" onclick="zalogujPalcem()" style="margin-top: 10px; font-size: 16px; font-weight: bold; padding: 10px 20px; background: #008000; color: white; border: none; border-radius: 12px; cursor: pointer; width: 92%;">👆 WEJDŹ PALCEM</button>',
-  ' 
+    '             '            <button id="btn-palec" onclick="zalogujPalcem()" style="margin-top: 10px; font-size: 16px; font-weight: bold; padding: 10px 20px; background: #008000; color: white; border: none; border-radius: 12px; cursor: pointer; width: 92%;">👆 WEJDŹ PALCEM</button>',
   '            <button id="btn-wejdz" onclick="sprawdzHaslo()">WEJDŹ</button>',
   '            <p id="blad-hasla" style="color: #cc0000; font-weight: bold; display: none; margin-top: 12px; margin-bottom: 0;">❌ Błędne hasło!</p>',
   '        </div>',
