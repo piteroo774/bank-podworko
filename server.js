@@ -373,5 +373,6 @@ res.json({ sukces: false, blad: err.message })  }
     res.json({ sukces: false, blad: e.message });
   }
 });
+require('./blik')(app);
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log('Serwer działa na porcie ' + PORT));
