@@ -373,5 +373,25 @@ res.json({ sukces: false, blad: err.message })  }
   }
 });
 require('./blik')(app);
+let listaKodow = [];
+
+app.get('/kody', (req, res) => {
+  res.json(listaKodow);
+});
+
+app.post('/kody', (req, res) => {
+  const kod = String(req.body.kod || '').trim();
+  const kwota = parseFloat(req.body.kwota);
+  if (!kod || isNaN(kwota) || kwota <= 0) {
+    return res.json({ ok: false });
+  }
+  listaKodow.push({ id: Date.now() + Math.random(), kod, kwota });
+  res.json({ ok: true });
+});
+app.delete('/kody/:id', (req, res) => {
+  const id = Number(req.params.id);
+  listaKodow = listaKodow.filter(item => item.id !== id);
+  res.json({ ok: true });
+});
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log('Serwer działa na porcie ' + PORT));
