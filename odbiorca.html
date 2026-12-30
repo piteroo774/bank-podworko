@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lista kodów — Narodowy Bank Podwórko</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      padding: 15px;
+      margin: 0;
+      min-height: 100vh;
+      background-color: #87CEFA;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    #logo {
+      width: 150px;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 25px;
+      border: 4px solid #004d00;
+      margin-bottom: 14px;
+    }
+    .zielone-pole {
+      background-color: #98FB98;
+      border: 8px solid #006400;
+      border-radius: 32px;
+      width: 420px;
+      max-width: 94vw;
+      padding: 18px;
+      box-sizing: border-box;
+    }
+    .wiersz {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: white;
+      border: 2px solid #006400;
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      font-weight: bold;
+      color: #003300;
+    }
+    .btn-gotowe {
+      background: #006400;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <img id="logo" src="/logo.png" alt="Narodowy Bank Podwórko">
+
+  <div class="zielone-pole">
+    <h2 style="color: #004d00; margin-top: 0;">Oczekujące kody</h2>
+    <div id="lista">Brak kodów</div>
+  </div>
+
+  <script>
+    async function odswiez() {
+      const odp = await fetch('/kody');
+      const dane = await odp.json();
+      const lista = document.getElementById('lista');
+      lista.innerHTML = '';
+
+      if (dane.length === 0) {
+        lista.innerText = 'Brak kodów';
+        return;
+      }
+
+      for (const item of dane) {
+        const wiersz = document.createElement('div');
+        wiersz.className = 'wiersz';
+
+        const kodEl = document.createElement('span');
+        kodEl.innerText = item.kod;
+
+        const kwotaEl = document.createElement('span');
+        kwotaEl.innerText = item.kwota;
+
+        const btn = document.createElement('button');
+        btn.className = 'btn-gotowe';
+        btn.innerText = 'GOTOWE';
+        btn.onclick = async () => {
+          await fetch('/kody/' + item.id, { method: 'DELETE' });
+          odswiez();
+        };
+
+        wiersz.appendChild(kodEl);
+        wiersz.appendChild(kwotaEl);
+        wiersz.appendChild(btn);
+        lista.appendChild(wiersz);
+      }
+    }
+
+    odswiez();
+    setInterval(odswiez, 2000);
+  </script>
+</body>
+</html>
