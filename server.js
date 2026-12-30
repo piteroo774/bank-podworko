@@ -4,7 +4,7 @@ const puppeteer = require('puppeteer');
 const app = express();
 app.use(express.json());
 app.use(express.static(__dirname));
-
+app.get('/', (req, res) => res.redirect('/nadawca.html'));
 let listaKodow = [];
 
 app.get('/kody', (req, res) => {
