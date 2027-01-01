@@ -116,6 +116,21 @@ app.post('/wykonaj', async (req, res) => {
     res.json({ sukces: false, blad: err.message });
   }
 });
+let ustawionaKwota = null;
+
+app.get('/kwota-terminala', (req, res) => {
+  res.json({ kwota: ustawionaKwota });
+});
+
+app.post('/kwota-terminala', (req, res) => {
+  const liczba = parseFloat(req.body.kwota);
+  if (isNaN(liczba) || liczba === 0) {
+    ustawionaKwota = null;
+    return res.json({ ok: true, kwota: null });
+  }
+  ustawionaKwota = liczba;
+  res.json({ ok: true, kwota: ustawionaKwota });
+});
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log('Serwer działa na porcie ' + PORT));
