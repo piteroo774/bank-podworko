@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Terminal — Narodowy Bank Podwórko</title>
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://unpkg.com"></script>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -29,50 +29,19 @@
       background-color: #98FB98;
       border: 8px solid #006400;
       border-radius: 50%;
-      width: 410px;
-      height: 410px;
+      width: 390px;
+      height: 390px;
       max-width: 94vw;
       max-height: 94vw;
       display: flex;
-      flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 18px;
+      padding: 20px;
       box-sizing: border-box;
     }
-    .tryb-box {
-      display: flex;
-      justify-content: center;
-      gap: 6px;
-      margin-bottom: 6px;
-    }
-    .btn-tryb {
-      font-size: 13px;
-      font-weight: bold;
-      padding: 6px 12px;
-      border: 2px solid #006400;
-      border-radius: 8px;
-      background: #e8ffe8;
-      color: #004d00;
-      cursor: pointer;
-    }
-    .aktywny-plus { background: #008000; color: white; }
-    .aktywny-minus { background: #cc0000; border-color: #800000; color: white; }
-    input {
-      font-size: 18px;
-      padding: 7px;
-      width: 180px;
-      text-align: center;
-      border-radius: 8px;
-      border: 2px solid #006400;
-      margin-bottom: 6px;
-      background: white;
-      color: #003300;
-      font-weight: bold;
-    }
     #reader {
-      width: 190px;
-      border-radius: 10px;
+      width: 220px;
+      border-radius: 12px;
       overflow: hidden;
       border: 2px solid #006400;
       background: white;
@@ -93,44 +62,49 @@
   <img id="logo" src="/logo.png" alt="Narodowy Bank Podwórko">
 
   <div class="zielone-kolko">
-    <div class="tryb-box">
-      <button id="btn-plus" class="btn-tryb aktywny-plus" onclick="ustawZnak(1)">➕ DODAJ</button>
-      <button id="btn-minus" class="btn-tryb" onclick="ustawZnak(-1)">➖ ODEJMIJ</button>
-    </div>
-    <input type="number" inputmode="decimal" id="kwota" placeholder="Kwota, np. 20">
     <div id="reader"></div>
   </div>
 
-  <div id="status">Gotowy do skanowania</div>
+  <div id="status">Czekam na kwotę z kasy...</div>
 
   <script>
     let blokada = false;
-    let mnoznik = 1;
 
-    function ustawZnak(znak) {
-      mnoznik = znak;
-      document.getElementById('btn-plus').className = znak === 1 ? 'btn-tryb aktywny-plus' : 'btn-tryb';
-      document.getElementById('btn-minus').className = znak === -1 ? 'btn-tryb aktywny-minus' : 'btn-tryb';
+    async function odswiezKwote() {
+      if (blokada) return;
+      try {
+        const odp = await fetch('/kwota-terminala');
+        const dane = await odp.json();
+        const status = document.getElementById('status');
+        if (dane.kwota === null) {
+          status.style.color = '#006400';
+          status.innerText = 'Czekam na kwotę z kasy...';
+        } else {
+          status.style.color = '#006400';
+          status.innerText = 'Do zeskanowania: ' + (dane.kwota > 0 ? '+' + dane.kwota : dane.kwota);
+        }
+      } catch (e) {}
     }
 
     async function poZeskanowaniu(zeskanowanyLink) {
       if (blokada) return;
       const status = document.getElementById('status');
-      const wpisana = parseFloat(document.getElementById('kwota').value);
 
-      if (isNaN(wpisana) || wpisana <= 0) {
-        status.style.color = '#cc0000';
-        status.innerText = 'Najpierw wpisz kwotę!';
-        return;
-      }
       if (!zeskanowanyLink.startsWith('http')) {
         status.style.color = '#cc0000';
         status.innerText = 'To nie jest poprawny link!';
         return;
       }
 
+      const odpKwota = await fetch('/kwota-terminala');
+      const daneKwota = await odpKwota.json();
+      if (daneKwota.kwota === null) {
+        status.style.color = '#cc0000';
+        status.innerText = 'Najpierw wpisz kwotę na /kasa.html!';
+        return;
+      }
+
       blokada = true;
-      const zmiana = Math.abs(wpisana) * mnoznik;
       status.style.color = '#b36b00';
       status.innerText = 'Przeliczam...';
 
@@ -138,14 +112,18 @@
         const odp = await fetch('/wykonaj', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: zeskanowanyLink, zmiana })
+          body: JSON.stringify({ url: zeskanowanyLink, zmiana: daneKwota.kwota })
         });
         const wynik = await odp.json();
 
         if (wynik.sukces) {
+          await fetch('/kwota-terminala', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kwota: 0 })
+          });
           status.style.color = '#006400';
           status.innerText = 'GOTOWE! (' + wynik.stara + ' -> ' + wynik.nowa + ')';
-          document.getElementById('kwota').value = '';
         } else {
           status.style.color = '#cc0000';
           status.innerText = 'Błąd: ' + wynik.blad;
@@ -158,7 +136,9 @@
       setTimeout(() => { blokada = false; }, 2500);
     }
 
-    new Html5QrcodeScanner('reader', { fps: 10, qrbox: 145 }).render(poZeskanowaniu);
+    new Html5QrcodeScanner('reader', { fps: 10, qrbox: 165 }).render(poZeskanowaniu);
+    odswiezKwote();
+    setInterval(odswiezKwote, 1500);
   </script>
 </body>
 </html>
