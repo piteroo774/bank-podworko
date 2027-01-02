@@ -2,10 +2,47 @@ const express = require('express');
 const puppeteer = require('puppeteer');
 
 const app = express();
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 app.use(express.static(__dirname));
-app.get('/', (req, res) => res.redirect('terminal.html'));
+
+app.get('/', (req, res) => res.sendFile(__dirname + '/terminal.html'));
+
+let ustawionaKwota = null;
 let listaKodow = [];
+let podgladKlatka = null;
+let kolejkaKomend = [];
+
+app.get('/kwota-terminala', (req, res) => {
+  res.json({ kwota: ustawionaKwota });
+});
+
+app.post('/kwota-terminala', (req, res) => {
+  const liczba = parseFloat(req.body.kwota);
+  if (isNaN(liczba) || liczba === 0) {
+    ustawionaKwota = null;
+    return res.json({ ok: true, kwota: null });
+  }
+  ustawionaKwota = liczba;
+  res.json({ ok: true, kwota: ustawionaKwota });
+});
+
+app.post('/zdalny/klatka', (req, res) => {
+  podgladKlatka = req.body.obraz || null;
+  const doWykonania = kolejkaKomend;
+  kolejkaKomend = [];
+  res.json({ komendy: doWykonania });
+});
+
+app.get('/zdalny/klatka', (req, res) => {
+  res.json({ obraz: podgladKlatka });
+});
+
+app.post('/zdalny/komenda', (req, res) => {
+  if (req.body && req.body.typ) {
+    kolejkaKomend.push(req.body);
+  }
+  res.json({ ok: true });
+});
 
 app.get('/kody', (req, res) => {
   res.json(listaKodow);
@@ -115,21 +152,6 @@ app.post('/wykonaj', async (req, res) => {
     if (browser) await browser.close();
     res.json({ sukces: false, blad: err.message });
   }
-});
-let ustawionaKwota = null;
-
-app.get('/kwota-terminala', (req, res) => {
-  res.json({ kwota: ustawionaKwota });
-});
-
-app.post('/kwota-terminala', (req, res) => {
-  const liczba = parseFloat(req.body.kwota);
-  if (isNaN(liczba) || liczba === 0) {
-    ustawionaKwota = null;
-    return res.json({ ok: true, kwota: null });
-  }
-  ustawionaKwota = liczba;
-  res.json({ ok: true, kwota: ustawionaKwota });
 });
 
 const PORT = process.env.PORT || 3000;
