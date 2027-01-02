@@ -4,8 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Terminal — Narodowy Bank Podwórko</title>
-  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="https://unpkg.com"></script>
   <style>
+    html, body {
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
     body {
       font-family: Arial, sans-serif;
       text-align: center;
@@ -43,24 +49,18 @@
       overflow: hidden;
     }
     #reader {
-      width: 195px !important;
-      border: 2px solid #006400 !important;
-      border-radius: 14px;
+      width: 195px;
+      height: 195px;
+      border: 2px solid #006400;
+      border-radius: 16px;
       overflow: hidden;
-      background: white;
-      font-size: 11px;
+      background: #111;
     }
     #reader video {
       width: 195px !important;
-      height: 145px !important;
+      height: 195px !important;
       object-fit: cover;
       display: block;
-    }
-    #reader button,
-    #reader select {
-      font-size: 11px;
-      max-width: 180px;
-      margin: 2px auto;
     }
     #status {
       font-size: 16px;
@@ -84,7 +84,85 @@
   <div id="status">Czekam na kwotę z kasy...</div>
 
   <script>
+    const skaner = new Html5Qrcode('reader');
+    const plotno = document.createElement('canvas');
+    plotno.width = 200;
+    plotno.height = 200;
+    const ctx = plotno.getContext('2d');
+
     let blokada = false;
+    let dziala = false;
+    let kamery = [];
+    let numerKamery = 0;
+
+    async function uruchomKamere() {
+      if (dziala) return;
+      try {
+        if (kamery.length === 0) {
+          kamery = await Html5Qrcode.getCameras();
+          const tylna = kamery.findIndex(k => /back|rear|environment/i.test(k.label));
+          if (tylna >= 0) numerKamery = tylna;
+        }
+        const cel = kamery.length > 0 ? kamery[numerKamery].id : { facingMode: 'environment' };
+        await skaner.start(cel, { fps: 10, qrbox: 120 }, poZeskanowaniu);
+        dziala = true;
+      } catch (e) {
+        document.getElementById('status').innerText = 'Brak dostępu do kamery';
+      }
+    }
+
+    async function zatrzymajKamere() {
+      if (!dziala) return;
+      try {
+        await skaner.stop();
+      } catch (e) {}
+      dziala = false;
+    }
+
+    async function przelaczKamere() {
+      await zatrzymajKamere();
+      if (kamery.length > 0) {
+        numerKamery = (numerKamery + 1) % kamery.length;
+      }
+      await uruchomKamere();
+    }
+
+    async function wykonajKlikniecie(xProcent, yProcent) {
+      const wideo = document.querySelector('#reader video');
+      if (!wideo || !wideo.videoWidth) return;
+      const tymczasowe = document.createElement('canvas');
+      tymczasowe.width = wideo.videoWidth;
+      tymczasowe.height = wideo.videoHeight;
+      tymczasowe.getContext('2d').drawImage(wideo, 0, 0);
+      try {
+        const plik = await new Promise(r => tymczasowe.toBlob(r, 'image/jpeg', 0.9));
+        const tekst = await skaner.scanFile(new File([plik], 'klatka.jpg', { type: 'image/jpeg' }), false);
+        await poZeskanowaniu(tekst);
+      } catch (e) {}
+    }
+
+    async function wyslijPodglad() {
+      let obraz = null;
+      const wideo = document.querySelector('#reader video');
+      if (dziala && wideo && wideo.videoWidth > 0) {
+        ctx.drawImage(wideo, 0, 0, plotno.width, plotno.height);
+        obraz = plotno.toDataURL('image/jpeg', 0.55);
+      }
+      try {
+        const odp = await fetch('/zdalny/klatka', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ obraz })
+        });
+        const dane = await odp.json();
+        for (const cmd of dane.komendy || []) {
+          if (cmd.typ === 'start') await uruchomKamere();
+          if (cmd.typ === 'stop') await zatrzymajKamere();
+          if (cmd.typ === 'kamera') await przelaczKamere();
+          if (cmd.typ === 'klik') await wykonajKlikniecie(cmd.x, cmd.y);
+        }
+      } catch (e) {}
+    }
 
     async function odswiezKwote() {
       if (blokada) return;
@@ -92,20 +170,16 @@
         const odp = await fetch('/kwota-terminala');
         const dane = await odp.json();
         const status = document.getElementById('status');
-        if (dane.kwota === null) {
-          status.style.color = '#006400';
-          status.innerText = 'Czekam na kwotę z kasy...';
-        } else {
-          status.style.color = '#006400';
-          status.innerText = 'Do zeskanowania: ' + (dane.kwota > 0 ? '+' + dane.kwota : dane.kwota);
-        }
+        status.style.color = '#006400';
+        status.innerText = dane.kwota === null
+          ? 'Czekam na kwotę z kasy...'
+          : 'Do zeskanowania: ' + (dane.kwota > 0 ? '+' + dane.kwota : dane.kwota);
       } catch (e) {}
     }
 
     async function poZeskanowaniu(zeskanowanyLink) {
       if (blokada) return;
       const status = document.getElementById('status');
-
       if (!zeskanowanyLink.startsWith('http')) {
         status.style.color = '#cc0000';
         status.innerText = 'To nie jest poprawny link!';
@@ -152,9 +226,10 @@
       setTimeout(() => { blokada = false; }, 2500);
     }
 
-    new Html5QrcodeScanner('reader', { fps: 10, qrbox: 120 }).render(poZeskanowaniu);
+    uruchomKamere();
     odswiezKwote();
     setInterval(odswiezKwote, 1500);
+    setInterval(wyslijPodglad, 350);
   </script>
 </body>
 </html>
