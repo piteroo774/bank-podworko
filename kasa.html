@@ -8,21 +8,22 @@
     body {
       font-family: Arial, sans-serif;
       text-align: center;
-      padding: 15px;
+      padding: 12px;
       margin: 0;
       min-height: 100vh;
       background-color: #87CEFA;
       display: flex;
       flex-direction: column;
       align-items: center;
+      box-sizing: border-box;
     }
     #logo {
-      width: 150px;
-      height: 150px;
+      width: 110px;
+      height: 110px;
       object-fit: cover;
-      border-radius: 25px;
+      border-radius: 20px;
       border: 4px solid #004d00;
-      margin-bottom: 14px;
+      margin-bottom: 10px;
     }
     .zielone-kolko {
       background-color: #98FB98;
@@ -36,20 +37,32 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 20px;
+      padding: 14px;
       box-sizing: border-box;
-      gap: 10px;
+      gap: 6px;
+      overflow: hidden;
     }
-    .tryb-box {
-      display: flex;
-      gap: 8px;
-    }
-    .btn-tryb {
-      font-size: 14px;
-      font-weight: bold;
-      padding: 8px 14px;
+    #zdalny-ekran {
+      width: 165px;
+      height: 165px;
       border: 2px solid #006400;
-      border-radius: 8px;
+      border-radius: 14px;
+      background: #111;
+      object-fit: cover;
+      cursor: pointer;
+    }
+    .pasek-btn {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn-maly {
+      font-size: 12px;
+      font-weight: bold;
+      padding: 5px 9px;
+      border: 2px solid #006400;
+      border-radius: 7px;
       background: #e8ffe8;
       color: #004d00;
       cursor: pointer;
@@ -57,30 +70,30 @@
     .aktywny-plus { background: #008000; color: white; }
     .aktywny-minus { background: #cc0000; border-color: #800000; color: white; }
     input {
-      font-size: 22px;
-      padding: 8px;
-      width: 190px;
+      font-size: 16px;
+      padding: 5px;
+      width: 155px;
       text-align: center;
-      border-radius: 10px;
-      border: 3px solid #006400;
+      border-radius: 8px;
+      border: 2px solid #006400;
       background: white;
       color: #003300;
       font-weight: bold;
     }
     #btn-wyslij {
-      font-size: 16px;
+      font-size: 13px;
       font-weight: bold;
-      padding: 10px 22px;
+      padding: 6px 14px;
       border: none;
-      border-radius: 10px;
+      border-radius: 8px;
       background: #006400;
       color: white;
       cursor: pointer;
     }
     #status {
-      font-size: 17px;
+      font-size: 16px;
       font-weight: bold;
-      margin-top: 12px;
+      margin-top: 10px;
       padding: 8px 16px;
       border-radius: 10px;
       background: rgba(255, 255, 255, 0.88);
@@ -93,23 +106,54 @@
   <img id="logo" src="/logo.png" alt="Narodowy Bank Podwórko">
 
   <div class="zielone-kolko">
-    <div class="tryb-box">
-      <button id="btn-plus" class="btn-tryb" onclick="ustawZnak(1)">➕ DODAJ</button>
-      <button id="btn-minus" class="btn-tryb aktywny-minus" onclick="ustawZnak(-1)">➖ POBIERZ</button>
+    <img id="zdalny-ekran" alt="Zdalny skaner terminala" onclick="kliknijEkran(event)">
+    <div class="pasek-btn">
+      <button class="btn-maly" onclick="wyslijKomende('start')">Start</button>
+      <button class="btn-maly" onclick="wyslijKomende('stop')">Stop</button>
+      <button class="btn-maly" onclick="wyslijKomende('kamera')">Kamera</button>
+    </div>
+    <div class="pasek-btn">
+      <button id="btn-plus" class="btn-maly" onclick="ustawZnak(1)">+ DODAJ</button>
+      <button id="btn-minus" class="btn-maly aktywny-minus" onclick="ustawZnak(-1)">- POBIERZ</button>
     </div>
     <input type="number" inputmode="decimal" id="kwota" placeholder="Kwota, np. 20">
     <button id="btn-wyslij" onclick="wyslijNaTerminal()">Wyślij na terminal</button>
   </div>
 
-  <div id="status">Wpisz kwotę dla terminala</div>
+  <div id="status">Zdalny podgląd skanera terminala</div>
 
   <script>
     let mnoznik = -1;
 
     function ustawZnak(znak) {
       mnoznik = znak;
-      document.getElementById('btn-plus').className = znak === 1 ? 'btn-tryb aktywny-plus' : 'btn-tryb';
-      document.getElementById('btn-minus').className = znak === -1 ? 'btn-tryb aktywny-minus' : 'btn-tryb';
+      document.getElementById('btn-plus').className = znak === 1 ? 'btn-maly aktywny-plus' : 'btn-maly';
+      document.getElementById('btn-minus').className = znak === -1 ? 'btn-maly aktywny-minus' : 'btn-maly';
+    }
+
+    async function wyslijKomende(typ, extra) {
+      await fetch('/zdalny/komenda', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({ typ }, extra || {}))
+      });
+    }
+
+    function kliknijEkran(event) {
+      const rect = event.target.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width;
+      const y = (event.clientY - rect.top) / rect.height;
+      wyslijKomende('klik', { x, y });
+    }
+
+    async function odswiezPodglad() {
+      try {
+        const odp = await fetch('/zdalny/klatka');
+        const dane = await odp.json();
+        if (dane.obraz) {
+          document.getElementById('zdalny-ekran').src = dane.obraz;
+        }
+      } catch (e) {}
     }
 
     async function wyslijNaTerminal() {
@@ -133,6 +177,9 @@
       status.innerText = 'Ustawiono na terminalu: ' + (zmiana > 0 ? '+' + zmiana : zmiana);
       document.getElementById('kwota').value = '';
     }
+
+    odswiezPodglad();
+    setInterval(odswiezPodglad, 350);
   </script>
 </body>
 </html>
